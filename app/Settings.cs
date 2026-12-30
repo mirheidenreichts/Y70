@@ -1,11 +1,12 @@
 using System.IO;
-using System.Text.Json;
 
 namespace Y70Panel;
 
 /// <summary>Einstellungen, gespeichert unter %AppData%\Y70Panel\settings.json.</summary>
 public sealed class Settings
 {
+    const string FileName = "settings.json";
+
     public string Accent { get; set; } = Theme.DefaultAccent;
     public string BackgroundImage { get; set; } = "";
     public int IntervalSeconds { get; set; } = 1;
@@ -13,31 +14,45 @@ public sealed class Settings
     public bool Topmost { get; set; } = true;
     public HashSet<string> HiddenSections { get; set; } = [];
 
-    static string PathName => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Y70Panel", "settings.json");
+    public bool Night { get; set; } = true;
+    public int NightFrom { get; set; } = 23 * 60;        // Minuten seit Mitternacht
+    public int NightTo { get; set; } = 7 * 60;
+    public int NightBrightness { get; set; } = 30;
+    public bool NightClockOnly { get; set; }
+
+    public bool SwitchToGame { get; set; } = true;
+    public HashSet<string> ExtraGames { get; set; } = [];
+    public HashSet<string> IgnoredGames { get; set; } = [];
+
+    public HashSet<string> KnownFans { get; set; } = [];     // liefen schon einmal; stehen sie, ist das ein Alarm
+    public HashSet<string> IgnoredFans { get; set; } = [];
+    public int RoomTemp { get; set; } = 21;
 
     public static Settings Load()
     {
-        try
-        {
-            var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(PathName)) ?? new();
-            s.IntervalSeconds = Math.Clamp(s.IntervalSeconds, 1, 10);
-            s.HiddenSections ??= [];
-            s.Brightness = Math.Clamp(s.Brightness, PanelWindow.MinBrightness, 100);
-            s.Accent = Theme.Accents.FirstOrDefault(a => string.Equals(a.Hex, s.Accent, StringComparison.OrdinalIgnoreCase)).Hex ?? Theme.DefaultAccent;
-            return s;
-        }
-        catch { return new(); }   // fehlt oder beschädigt: Standardwerte
+        var s = Store.Load<Settings>(FileName) ?? new();
+        s.IntervalSeconds = s.IntervalSeconds switch { <= 1 => 1, 2 => 2, _ => 5 };
+        s.HiddenSections ??= [];
+        s.ExtraGames = Paths(s.ExtraGames); s.IgnoredGames = Paths(s.IgnoredGames);
+        s.KnownFans ??= []; s.IgnoredFans ??= [];
+        s.Brightness = Math.Clamp(s.Brightness, PanelWindow.MinBrightness, 100);
+        s.NightBrightness = Math.Clamp(s.NightBrightness, PanelWindow.MinNight, 100);
+        s.NightFrom = Math.Clamp(s.NightFrom, 0, 1439); s.NightTo = Math.Clamp(s.NightTo, 0, 1439);
+        s.RoomTemp = Math.Clamp(s.RoomTemp, 5, 45);
+        s.Accent = Theme.Accents.FirstOrDefault(a => string.Equals(a.Hex, s.Accent, StringComparison.OrdinalIgnoreCase)).Hex ?? Theme.DefaultAccent;
+        return s;
     }
 
-    public void Save()
+    static HashSet<string> Paths(HashSet<string>? set) => new(set ?? [], StringComparer.OrdinalIgnoreCase);
+
+    public void Save() => Store.Save(FileName, this);
+
+    /// <summary>Gilt auch über Mitternacht hinweg; gleiche Zeiten heißen "nie".</summary>
+    public bool IsNight(DateTime now)
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(PathName)!);
-            File.WriteAllText(PathName, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write(e); }
+        if (!Night || NightFrom == NightTo) return false;
+        int m = now.Hour * 60 + now.Minute;
+        return NightFrom < NightTo ? m >= NightFrom && m < NightTo : m >= NightFrom || m < NightTo;
     }
 }
 
@@ -50,9 +65,8 @@ public static class Log
         {
             lock (Gate)
             {
-                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Y70Panel");
-                Directory.CreateDirectory(dir);
-                var file = new FileInfo(Path.Combine(dir, "log.txt"));
+                Directory.CreateDirectory(Store.Folder);
+                var file = new FileInfo(Store.PathOf("log.txt"));
                 if (file.Exists && file.Length > 1_000_000) file.Delete();
                 File.AppendAllText(file.FullName, $"{DateTime.Now:s} {message}{Environment.NewLine}");
             }

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <UseWPF>true</UseWPF>
@@ -10,11 +10,14 @@
     <Nullable>enable</Nullable>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>WFO0003</NoWarn>
-    <Version>1.0.0</Version>
+    <Version>2.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Outfit*.ttf" />
     <None Update="OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- PresentMon 2.6.1 von Intel (MIT), unverändert: liefert die Bildzeiten laufender Spiele -->
+    <None Include="..\tools\PresentMon.exe" Link="PresentMon.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\tools\PresentMon-LICENSE.txt" Link="PresentMon-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

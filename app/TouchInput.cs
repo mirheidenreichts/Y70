@@ -24,10 +24,14 @@ public sealed class TouchInput
     int _lastTime;
     double _velocity;                  // Einheiten pro Millisekunde
     Button? _button;
-    Meter? _meter;
+    ITouchDrag? _target;               // Regler oder Diagramm unter dem Finger
+    bool _dragging;
     ScrollViewer? _scroll;
     bool _panning, _coasting;
     TimeSpan _frame;
+
+    /// <summary>Wird bei jeder Berührung gefragt; true heißt, sie hat nur das gedimmte Display geweckt.</summary>
+    public Func<bool>? Wake { get; set; }
 
     public TouchInput(IntPtr hwnd, FrameworkElement root)
     {
@@ -55,25 +59,30 @@ public sealed class TouchInput
     {
         bool wasCoasting = _coasting;
         Coast(false);
+        if (Wake?.Invoke() == true) return;
         _id = id; _start = _last = p; _lastTime = Environment.TickCount; _velocity = 0; _panning = false;
         for (var e = _root.InputHitTest(p) as DependencyObject; e != null; e = Parent(e))
         {
-            if (e is Meter { Interactive: true } m) _meter ??= m;
+            if (e is ITouchDrag { Interactive: true } d) _target ??= d;
             else if (e is Button { IsEnabled: true } b) _button ??= b;
             else if (e is ScrollViewer s) { _scroll ??= s; }
         }
         if (wasCoasting) _button = null;                 // Antippen stoppt nur das Ausrollen
-        if (_meter != null) { _button = null; _scroll = null; _meter.DragTo(_root.TranslatePoint(p, _meter)); }
+        if (_target != null) { _button = null; if (_scroll == null) { _dragging = true; Drag(p); } }
         if (_button != null) _button.Opacity = 0.6;
     }
 
+    void Drag(Point p) => _target!.DragTo(_root.TranslatePoint(p, (UIElement)_target));
+
     void Move(Point p)
     {
-        if (_meter != null) { _meter.DragTo(_root.TranslatePoint(p, _meter)); return; }
+        if (_dragging) { Drag(p); return; }
         if (!_panning)
         {
             if ((p - _start).Length < Slop) return;
             ReleaseButton();
+            // Waagerecht bewegt den Regler, senkrecht rollt die Seite: so verstellt Blättern keine Lautstärke
+            if (_target != null && Math.Abs(p.X - _start.X) > Math.Abs(p.Y - _start.Y)) { _dragging = true; Drag(p); return; }
             _panning = true;
             _last = p; _lastTime = Environment.TickCount;
             return;
@@ -87,7 +96,7 @@ public sealed class TouchInput
 
     void Up(Point p)
     {
-        if (_meter != null) _meter.DragTo(_root.TranslatePoint(p, _meter));
+        if (_target != null && !_panning) Drag(p);       // auch einfaches Antippen setzt den Wert
         var tapped = _panning ? null : _button;
         bool coast = _panning && _scroll != null && Math.Abs(_velocity) > 0.15 && Environment.TickCount - _lastTime < 80;
         var scroll = _scroll;
@@ -100,7 +109,7 @@ public sealed class TouchInput
     void Reset()
     {
         ReleaseButton();
-        _id = null; _meter = null; _scroll = null; _panning = false;
+        _id = null; _target = null; _dragging = false; _scroll = null; _panning = false;
     }
 
     void ReleaseButton()

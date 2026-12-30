@@ -23,8 +23,8 @@ public static class Native
                 if (EnumDisplayDevices(info.szDevice, 0, ref dd, 1) && dd.DeviceID.Contains(HyteId, StringComparison.OrdinalIgnoreCase))
                     byId = mon;
             }
-            // Andere Y70-Varianten: extrem schmales Format
-            if (Math.Max(mon.Width, mon.Height) >= 3 * Math.Min(mon.Width, mon.Height)) byShape ??= mon;
+            // Andere Y70-Varianten: extrem schmales Hochformat. Querformat wäre ein Ultrawide-Monitor.
+            if (mon.Height >= 3 * mon.Width) byShape ??= mon;
             return true;
         }, IntPtr.Zero);
         return byId ?? byShape;

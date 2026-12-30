@@ -117,7 +117,7 @@ public sealed class Spark : FrameworkElement
 }
 
 /// <summary>Waagerechter Füllbalken; mit Interactive als Schieberegler nutzbar.</summary>
-public sealed class Meter : FrameworkElement
+public sealed class Meter : FrameworkElement, ITouchDrag
 {
     double _value;
     public bool Interactive { get; init; }
