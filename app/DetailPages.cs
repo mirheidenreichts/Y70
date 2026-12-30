@@ -93,12 +93,12 @@ public sealed class GpuPage : Page
         {
             var a = s.PinAmps[i].Amps;
             _pinRows[i].Value.Text = F(a, "0.0", " A");
-            _pinRows[i].Bar.Fill = a >= 9.5 ? Theme.Critical : a >= 9 ? Theme.Warn : Ink.Gpu;
-            _pinRows[i].Bar.Value = (a ?? 0) / 9.5;
+            _pinRows[i].Bar.Fill = a >= AlarmService.PinLimit ? Theme.Critical : a >= 9 ? Theme.Warn : Ink.Gpu;
+            _pinRows[i].Bar.Value = (a ?? 0) / AlarmService.PinLimit;
         }
         var amps = s.PinAmps.Select(p => p.Amps).OfType<float>().ToArray();
         _sum.Text = F(s.ConnectorAmps ?? (amps.Length > 0 ? amps.Sum() : null), "0.0", " A gesamt");
-        _balance.Text = amps.Length == 0 ? "" : $"Voller Balken = 9,5 A, die Grenze je Pin. Stärkster Pin {(amps.Average() > 0 ? (amps.Max() / amps.Average() - 1) * 100 : 0).ToString("0", De)} % über dem Durchschnitt.";
+        _balance.Text = amps.Length == 0 ? "" : $"Voller Balken = 9,2 A, die Grenze je Pin. Stärkster Pin {(amps.Average() > 0 ? (amps.Max() / amps.Average() - 1) * 100 : 0).ToString("0", De)} % über dem Durchschnitt.";
         if (_cursor.At != null) return;
         var to = s.Time; var from = to.AddMinutes(-5); var h = _hub.History.Between(from, to);
         _chart.Set([ChartBlock.Of("Chip", Ink.Gpu, h, M.GpuTemp), ChartBlock.Of("Speicher", Ink.Memory, h, M.GpuMemTemp)], from, to);

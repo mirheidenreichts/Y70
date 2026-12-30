@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- SourceLink kennt nur SHA-1-Commits, dieses Repo benutzt SHA-256: sonst bricht jeder Build ab -->
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>

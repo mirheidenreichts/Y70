@@ -39,6 +39,7 @@ public sealed record Rule(string Key, string Name, string Unit, float? Value, fl
 public sealed class AlarmService
 {
     public const float None = float.PositiveInfinity;
+    public const float PinLimit = 9.2f;
     const int ClearSeconds = 10, MaxLog = 300;
     const string LogFile = "ereignisse.json";
 
@@ -73,9 +74,10 @@ public sealed class AlarmService
         yield return new("cpuwatt", "CPU-Leistung", " W", s.CpuPower, 320, None, 30, 15, Hint: "Über Intels höchstem Profil (320 W). Leistungsgrenze im BIOS prüfen.");
         yield return new("gpu", "GPU-Temperatur", "°", s.GpuTemp, 83, 88, 15, Hint: "Die RTX 5090 drosselt bei 90°.");
         yield return new("vram", "GPU-Speichertemperatur", "°", s.GpuMemTemp, 96, 104, 15, Hint: "GDDR7 der RTX 5090, Grenze etwa 105°.");
-        // 12V-2x6: 9,5 A je Pin; ein einzelner heißer Pin ist gefährlicher als die Summe
+        // 12V-2x6 verlangt mindestens 9,2 A je Pin (30° Erwärmung), dort warnt auch ASUS bei seinen Karten. Die 9,5 A mancher
+        // Hersteller gelten nur für deren Stecker. Bei 575 W fließen gleichmäßig verteilt knapp 8 A je Pin.
         var worst = s.PinAmps.Where(p => p.Amps != null).MaxBy(p => p.Amps);
-        yield return new("pin", "Stromstecker, stärkster Pin", " A", worst?.Amps, 9f, 9.5f, 5, .3f, Format: "0.0", Hint: "12V-2x6 ist für 9,5 A je Pin gebaut. Last senken und Stecker prüfen.");
+        yield return new("pin", "Stromstecker, stärkster Pin", " A", worst?.Amps, 9f, PinLimit, 5, .3f, Format: "0.0", Hint: "12V-2x6 ist für 9,2 A je Pin ausgelegt. Last senken und Stecker prüfen.");
         var amps = s.PinAmps.Select(p => p.Amps).OfType<float>().ToArray();
         float mean = amps.Length > 0 ? amps.Average() : 0;
         bool loaded = amps.Length == 6 && amps.Sum() >= 20;

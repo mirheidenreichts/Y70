@@ -40,6 +40,12 @@ List<string> Run(AlarmService a, int from, int to, Action<Snapshot, int>? change
     var a = new AlarmService(new());
     Is(Run(a, 0, 20, (s, _) => s.PinAmps[2] = new("Pin 3", 9.7f)).Contains("pin:Critical"), "9,7 A auf einem Pin ist kritisch");
     a = new(new());
+    Is(Run(a, 0, 20, (s, _) => s.PinAmps[2] = new("Pin 3", 9.1f)) is ["pin:Warn"], "9,1 A auf einem Pin warnt nur");
+    a = new(new());
+    Is(Run(a, 0, 20, (s, _) => s.PinAmps[2] = new("Pin 3", 9.3f)).Contains("pin:Critical"), "über 9,2 A ist kritisch");
+    a = new(new());
+    Is(!Run(a, 0, 60, (s, _) => { for (int i = 0; i < 6; i++) s.PinAmps[i] = new("P", 7.5f + i * .2f); s.ConnectorAmps = 48; }).Any(), "Volllast mit normaler Streuung bleibt still");
+    a = new(new());
     Is(Run(a, 0, 20, (s, _) => s.PinAmps[2] = new("Pin 3", 0.2f)).Contains("pinlos:Critical"), "toter Pin unter Last ist kritisch");
     a = new(new());
     Is(!Run(a, 0, 60, (s, _) => { for (int i = 0; i < 6; i++) s.PinAmps[i] = new("P", i == 0 ? 1.6f : .9f); }).Any(), "Schieflage im Leerlauf ist egal");
